@@ -57,10 +57,10 @@ class LiveMatchCardService : Service() {
             this, 0, Intent(this, LiveMatchCardService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        ServiceCompat.startForeground(
-            this, NOTIFICATION_ID, notifications.liveCard(match, stopIntent),
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
-        )
+        val card = notifications.liveCard(match, stopIntent)
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
+        tv.own.owntv.core.util.ForegroundNotes.note(this, "live-match-card", NOTIFICATION_ID, type, card)
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, card, type)
         job?.cancel()
         job = scope.launch {
             repository.observe(Demand.PlayerScore(match))

@@ -7,6 +7,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.ForegroundInfo
+import tv.own.owntv.core.util.ForegroundNotes
 import tv.own.owntv.core.R
 import tv.own.owntv.core.i18n.AppLocale
 import tv.own.owntv.core.i18n.LocaleStore
@@ -84,11 +85,13 @@ internal object EpgSyncNotifications {
             .build()
 
         val id = notificationId(sourceId)
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
             ForegroundInfo(id, notification)
         }
+        ForegroundNotes.note(context, "epg-sync", info)
+        return info
     }
 
     private fun ensureChannel(context: Context, localized: Context) {

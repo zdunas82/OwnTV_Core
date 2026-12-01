@@ -7,6 +7,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.ForegroundInfo
+import tv.own.owntv.core.util.ForegroundNotes
 import tv.own.owntv.core.R
 import tv.own.owntv.core.i18n.AppLocale
 import tv.own.owntv.core.i18n.LocaleStore
@@ -50,11 +51,13 @@ internal object RecordingNotifications {
             .setProgress(0, 0, true)
             .build()
 
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         } else {
             ForegroundInfo(NOTIFICATION_ID, notification)
         }
+        ForegroundNotes.note(context, "recording", info)
+        return info
     }
 
     private fun ensureChannel(context: Context, localized: Context) {

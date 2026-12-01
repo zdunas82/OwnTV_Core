@@ -58,6 +58,12 @@ object CrashRecorder {
             appendLine("Crashed $stamp on thread \"${thread.name}\"")
             appendLine()
             appendLine(android.util.Log.getStackTraceString(error))
+            // Before the player's ring, which can run long: a report cut to size keeps this part.
+            val background = runCatching { ForegroundNotes.snapshot() }.getOrNull().orEmpty()
+            if (background.isNotBlank()) {
+                appendLine("--- background work going foreground before the crash ---")
+                appendLine(background)
+            }
             val live = runCatching { diagnostics?.invoke() }.getOrNull().orEmpty()
             if (live.isNotBlank()) {
                 appendLine("--- live diagnostics leading up to the crash ---")

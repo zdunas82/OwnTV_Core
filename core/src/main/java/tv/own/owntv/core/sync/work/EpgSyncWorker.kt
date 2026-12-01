@@ -68,7 +68,10 @@ class EpgSyncWorker(
         // background in some states, and a guide that syncs the old way is what shipped until now.
         // Losing the promotion must never lose the sync with it.
         runCatching { setForeground(progress.foregroundInfo()) }
-            .onFailure { Log.i(TAG, "EPG sync stays in the background: ${it.message}") }
+            .onFailure {
+                Log.i(TAG, "EPG sync stays in the background: ${it.message}")
+                tv.own.owntv.core.util.ForegroundNotes.refused("epg-sync", it)
+            }
 
         try {
             val programmes = epgRepository.refreshUrl(source.id, source.url, source.userAgent) { channels, count ->

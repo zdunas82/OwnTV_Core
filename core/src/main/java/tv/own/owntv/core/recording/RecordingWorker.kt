@@ -34,7 +34,13 @@ class RecordingWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result = coroutineScope {
-        setForeground(RecordingNotifications.foregroundInfo(applicationContext, null, localeStore))
+        try {
+            setForeground(RecordingNotifications.foregroundInfo(applicationContext, null, localeStore))
+        } catch (e: Exception) {
+            // Noted for the crash report, then as before: the work fails and WorkManager decides.
+            if (e !is kotlinx.coroutines.CancellationException) tv.own.owntv.core.util.ForegroundNotes.refused("recording", e)
+            throw e
+        }
         // One update at a time, only the newest waiting: the lock check can be slow, and an older one finishing
         // last would put a stale title or progress back in the shade.
         val notification = LatestOnly<RecordingProgress>(this) { progress ->

@@ -1890,6 +1890,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/download/DownloadManager.kt	DownloadManager
 1	log	core/src/main/java/tv/own/owntv/core/download/DownloadManager.kt	cannot create download target in ${root.stored} for $fileName
 1	technical	core/src/main/java/tv/own/owntv/core/download/DownloadNotifications.kt	$effectiveLocale:${localized.getString(R.string.common_nav_downloads)}
+1	log	core/src/main/java/tv/own/owntv/core/download/DownloadNotifications.kt	download
 1	technical	core/src/main/java/tv/own/owntv/core/download/DownloadNotifications.kt	owntv_downloads
 2	empty	core/src/main/java/tv/own/owntv/core/download/DownloadReasons.kt	\0
 1	log	core/src/main/java/tv/own/owntv/core/download/DownloadReasons.kt	(HTTP $it)
@@ -1898,6 +1899,7 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/download/DownloadReasons.kt	File too large
 1	protocol	core/src/main/java/tv/own/owntv/core/download/DownloadReasons.kt	No space left
 1	log	core/src/main/java/tv/own/owntv/core/download/DownloadReasons.kt	download failed: $reason${httpCode?.let { " (HTTP $it)" } ?: ""}
+1	log	core/src/main/java/tv/own/owntv/core/download/DownloadWorker.kt	download
 1	log	core/src/main/java/tv/own/owntv/core/download/DownloadWorker.kt	owntv-downloads
 6	empty	core/src/main/java/tv/own/owntv/core/drm/DrmConfig.kt	\0
 1	technical	core/src/main/java/tv/own/owntv/core/drm/DrmConfig.kt	%02x
@@ -3009,6 +3011,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/recording/RecordingEngine.kt	segment refused id=${row.id} seq=${segment.sequence}
 1	technical	core/src/main/java/tv/own/owntv/core/recording/RecordingNotifications.kt	$effectiveLocale:$name
 1	technical	core/src/main/java/tv/own/owntv/core/recording/RecordingNotifications.kt	owntv_recordings
+1	log	core/src/main/java/tv/own/owntv/core/recording/RecordingNotifications.kt	recording
 1	protocol	core/src/main/java/tv/own/owntv/core/recording/RecordingReceivers.kt	android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
 1	protocol	core/src/main/java/tv/own/owntv/core/recording/RecordingReceivers.kt	tv.own.owntv.core.action.RECORDING_DUE
 5	empty	core/src/main/java/tv/own/owntv/core/recording/RecordingRuleMatcher.kt	\0
@@ -3027,6 +3030,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/recording/RecordingScheduler.kt	could not arm recording alarm id=$id: ${it.message}
 1	protocol	core/src/main/java/tv/own/owntv/core/recording/RecordingScheduler.kt	owntv://recording/$id
 1	technical	core/src/main/java/tv/own/owntv/core/recording/RecordingWorker.kt	owntv-recordings
+1	log	core/src/main/java/tv/own/owntv/core/recording/RecordingWorker.kt	recording
 1	protocol	core/src/main/java/tv/own/owntv/core/reminder/ReminderReceivers.kt	android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
 1	protocol	core/src/main/java/tv/own/owntv/core/reminder/ReminderReceivers.kt	tv.own.owntv.core.action.REMINDER_DUE
 1	log	core/src/main/java/tv/own/owntv/core/reminder/ReminderScheduler.kt	ReminderScheduler
@@ -3614,6 +3618,7 @@
 1	json	core/src/main/java/tv/own/owntv/core/sports/EspnParser.kt	yellow-card
 1	json	core/src/main/java/tv/own/owntv/core/sports/EspnParser.kt	yellowCard
 1	technical	core/src/main/java/tv/own/owntv/core/sports/EspnParser.kt	·
+1	log	core/src/main/java/tv/own/owntv/core/sports/LiveMatchCardService.kt	live-match-card
 1	technical	core/src/main/java/tv/own/owntv/core/sports/LiveMatchCardService.kt	match
 1	technical	core/src/main/java/tv/own/owntv/core/sports/LiveMatchCardService.kt	tv.own.owntv.core.action.STOP_LIVE_MATCH
 1	technical	core/src/main/java/tv/own/owntv/core/sports/MatchAlertScheduler.kt	$FILE.tmp
@@ -5413,6 +5418,7 @@
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/ContentIndexWorker.kt	reason
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/ContentIndexWorker.kt	unknown
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncNotifications.kt	$effectiveLocale:${localized.getString(R.string.common_nav_guide)}
+1	log	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncNotifications.kt	epg-sync
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncNotifications.kt	owntv_epg_sync
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncScheduler.kt	epg-source-$sourceId
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncScheduler.kt	epg-sync
@@ -5429,6 +5435,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	auto refresh waiting for playback to stop sourceId=$sourceId
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	baseProgrammes
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	channels
+1	log	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	epg-sync
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	programmes
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	reason
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	series rules not applied after EPG sync: ${it.message}
@@ -5772,6 +5779,7 @@
 1	technical	core/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	v
 1	log	core/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	wrong package ${info.packageName}
 2	technical	core/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	x86_64
+1	log	core/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	--- background work going foreground before the crash ---
 1	technical	core/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	Crashed $stamp on thread "${thread.name}"
 1	technical	core/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	OwnTV ${CoreBuildInfo.versionName} (${CoreBuildInfo.versionCode})
 1	file-path	core/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	diagnostics
@@ -5825,6 +5833,26 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	token may have expired
 1	protocol	core/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	trust anchor
 1	protocol	core/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	unexpected end of stream
+1	empty	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	\0
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	$job refused: ${error.javaClass.simpleName}: ${error.message.orEmpty().take(160)}
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	${e.stamp} ${e.text}
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	${e.stamp} ${e.text} (x${e.count})
+2	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	?
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	MISSING
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	MM-dd HH:mm:ss.SSS
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	NO
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	channel=
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	dataSync
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	icon=
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	id=
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	importance=${importance ?: "?"}
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	mediaPlayback
+2	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	none
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	notifications=
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	off
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	on
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	type=
+1	log	core/src/main/java/tv/own/owntv/core/util/ForegroundNotes.kt	yes
 1	log	core/src/main/java/tv/own/owntv/core/util/Perf.kt	$label @${SystemClock.elapsedRealtime() - base}ms
 1	log	core/src/main/java/tv/own/owntv/core/util/Perf.kt	OwnTVPerf
 1	log	core/src/main/java/tv/own/owntv/core/util/Perf.kt	process-begin @0ms
