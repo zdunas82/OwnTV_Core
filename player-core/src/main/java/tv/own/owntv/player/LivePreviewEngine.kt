@@ -139,6 +139,8 @@ class LivePreviewEngine(
     /** Media3 independently sends Surface.setFrameRate hints unless explicitly disabled. Keep that path
      *  tied to OwnTV's AFR toggle too; the default preview/in-pane state must never switch the display. */
     @Volatile private var autoFrameRateEnabled = false
+    // Poterx: the frame rate is on screen (the watch island's chip), so it is measured as for AFR.
+    @Volatile private var frameRateShown = false
     /** Per-tile video ceiling; null = no cap, which is every case but Multiview. See [setMaxVideoHeight]. */
     @Volatile private var maxVideoHeight: Int? = null
     /** Settings → Maximum video quality and the phone's mobile-data limit (0 = none); see [VideoQuality]. */
@@ -722,7 +724,7 @@ class LivePreviewEngine(
         // stats toggle off `videoFps` stayed null and AFR silently did nothing while appearing enabled.
         // The measurement is cheap and bounded (FPS_MAX_ATTEMPTS samples, then it stops), so AFR keeps it
         // alive on its own; only the continuous throughput/bitrate tracking follows the stats toggle.
-        if (!measuredStatsEnabled && !autoFrameRateEnabled) return
+        if (!measuredStatsEnabled && !autoFrameRateEnabled && !frameRateShown) return
         if ((player?.videoFormat?.frameRate ?: 0f) <= 0f) restartFpsMeasurement()
     }
 
@@ -1567,6 +1569,14 @@ class LivePreviewEngine(
         // Switching AFR on mid-channel has to start the fps measurement it needs — otherwise it only
         // takes effect on the next tune, and only if "Measured stream stats" happens to be on.
         if (turnedOn) ensureFpsMeasurement()
+    }
+
+    /** Poterx: the app shows the frame rate (the watch island's chip) while [shown]. Raw MPEG-TS declares
+     *  none, so it is measured as for AFR — a few bounded samples per tune — while anything shows it. */
+    fun setFrameRateShown(shown: Boolean) {
+        val turnedOn = shown && !frameRateShown
+        frameRateShown = shown
+        if (turnedOn) mainHandler.post { ensureFpsMeasurement() }
     }
 
     /** Detach [s] only if it's still the surface in use. A surface-generation bump swaps one SurfaceView
