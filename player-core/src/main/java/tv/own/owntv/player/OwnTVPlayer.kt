@@ -1851,6 +1851,7 @@ class OwnTVPlayer(
         // ExoPlayer knows this straight from the track list, so a music-only VOD played on the Exo engine
         // (preferred-for-VOD, or an mpv fallback) is labelled as fast as one played on mpv.
         override fun onAudioOnlyMedia(audioOnly: Boolean) { if (!_audioOnly.value) _audioOnlyMedia.value = audioOnly }
+        override fun onUndecodableVideo(mime: String?) { item.exoUndecodableVideoMime = mime }
         override fun onError(failure: PlaybackFailure) {
             // Image-sub handoff → give playback back to mpv. Engine chains: Exo-as-primary falls back to
             // mpv; Exo-as-fallback means mpv already failed this item, so reloading it there would just
@@ -1968,7 +1969,22 @@ class OwnTVPlayer(
     /** The software rung is available. Kept gated at ≤1080p — [enforceDecodeGuard] would abort above it —
      *  unless the user allowed software decoding above 1080p. */
     private fun canTrySoftwareRescue(): Boolean =
-        hwDecodingActive() && !glUnsupported && (lastVideoHeightPx <= 1080 || softwareAbove1080p) && currentUrl != null
+        hwDecodingActive() && !glUnsupported &&
+            (lastVideoHeightPx <= 1080 || softwareAbove1080p || av1InSoftwareAllowed()) && currentUrl != null
+
+    /**
+     * AV1 may go to the software decoder above 1080p when no hardware decoder covers the file (or none is
+     * known) and the CPU has the big cores dav1d needs — see [SoftwareAv1]. Every other codec, and AV1 on
+     * little cores, stays behind the 1080p line [enforceDecodeGuard] draws.
+     */
+    private fun av1InSoftwareAllowed(): Boolean {
+        // mpv's own codec name once it has one; until then, what ExoPlayer saw on the way here.
+        val av1 = ffmpegCodecName(load.currentVideoCodec)?.let { it == "av1" }
+            ?: (item.exoUndecodableVideoMime == androidx.media3.common.MimeTypes.VIDEO_AV1)
+        if (!av1 || !SoftwareAv1.strongCpu) return false
+        val h = load.currentHeightPx.takeIf { it > 0 } ?: lastVideoHeightPx
+        return hardwareCanDecode("video/av01", load.currentWidthPx, h) != true
+    }
 
     /** Honest terminal state for a decode failure; presentation wording belongs to the HUD. */
     private fun decodeFailureMessage(raw: String?): PlaybackFailure {
@@ -2365,8 +2381,19 @@ class OwnTVPlayer(
         // exist. Carrying Exo's software verdict over would skip the rung most likely to work.
         item.forceSoftwareThisLoad = false
         item.triedCopyRescue = false
+        // Except when ExoPlayer had no decoder for the video at all and it is AV1: mpv's hardware rung
+        // asks the same MediaCodec list and would fail, retry and fail again before reaching software.
+        // Straight to dav1d instead, where the CPU can carry it (see [SoftwareAv1]).
+        if (item.exoUndecodableVideoMime == androidx.media3.common.MimeTypes.VIDEO_AV1 &&
+            SoftwareAv1.strongCpu && hwDecoding && !glUnsupported
+        ) {
+            android.util.Log.w(TAG, "AV1 with no decoder on ExoPlayer — mpv starts in software (dav1d)")
+            item.forceSoftwareThisLoad = true
+        }
         deactivateExo()
         _buffering.value = true
+        // The software path needs mpv's vo/hwdec switched before the file opens — the rescue rungs' reload.
+        if (item.forceSoftwareThisLoad) { reloadAfterRescue(url, pos); return }
         loadUrl(url, currentMetaSnapshot(), isLive = false, pos, resetRetries = false)
     }
 
@@ -5008,6 +5035,7 @@ class OwnTVPlayer(
         val hw = load.currentHwdec ?: return
         val h = load.currentHeightPx
         if (h <= 1080 || (hw != "no" && hw.isNotEmpty())) return
+        if (av1InSoftwareAllowed()) return
         android.util.Log.w(TAG, "Decode guard TRIPPED: ${h}px on software decoder")
         load.decodeGuardTripped = true
         val res = resolutionLabel(h) ?: "${h}p"
@@ -5372,6 +5400,11 @@ class OwnTVPlayer(
                             // straight to software.
                             if (hwdecCovers(load.currentVideoCodec) == false &&
                                 trySoftwareRescue("${load.currentVideoCodec} is outside hwdec-codecs")
+                            ) return@mpvAsync
+                            // AV1 no hardware decoder covers: the copy rung is hardware too, so straight to
+                            // dav1d where the CPU carries it (see [SoftwareAv1]).
+                            if (hardwareCannotDecodeCurrent() && av1InSoftwareAllowed() &&
+                                trySoftwareRescue("AV1 at ${load.currentWidthPx}x${load.currentHeightPx} has no hardware decoder")
                             ) return@mpvAsync
                             if (hardwareCannotDecodeCurrent() &&
                                 tryDecodeRescue("hardware can't decode ${load.currentVideoCodec} at ${load.currentWidthPx}x${load.currentHeightPx}")
@@ -5841,6 +5874,8 @@ internal data class ItemState(
      *  reverse chain); a later terminal mpv failure shows the combined error. */
     @field:Volatile var exoPrimaryThisItem: Boolean = false,
     @field:Volatile var exoFailureBeforeMpv: PlaybackFailure? = null,
+    /** ExoPlayer found no decoder for this item's video; the sample type it could not decode. */
+    @field:Volatile var exoUndecodableVideoMime: String? = null,
     /** Engine-fallback state: a VOD that terminally failed on mpv is retried once on ExoPlayer. While
      *  this is set, Exo owns playback as a *player* (not an image-sub handoff). */
     @field:Volatile var exoVodFallback: Boolean = false,

@@ -76,6 +76,9 @@ class ExoSubtitleEngine(
         /** This file declares no video track at all (music-only VOD). The HUD says so on screen — sound
          *  over black is otherwise indistinguishable from a broken player. */
         fun onAudioOnlyMedia(audioOnly: Boolean) {}
+        /** ExoPlayer has no decoder for any video track of this file ([mime]: the first one's sample
+         *  type). Called just before the [onError] that hands the file back. */
+        fun onUndecodableVideo(mime: String?) {}
         fun onError(failure: PlaybackFailure)
         /** Playback reached the end of the file (drives VOD auto-play-next while this engine is active). */
         fun onEnded()
@@ -296,6 +299,7 @@ class ExoSubtitleEngine(
 
         override fun onTracksChanged(tracks: Tracks) {
             if (reportUndecodableAudio(tracks)) return
+            if (reportUndecodableVideo(tracks)) return
             updateVideoTrackPresence(tracks)
             rebuildAudioTracks(tracks)
             rebuildTextTracks(tracks)
@@ -365,6 +369,29 @@ class ExoSubtitleEngine(
     }
     private var undecodableAudioReported = false
 
+    /**
+     * The file has video but ExoPlayer has no decoder for any of it: AV1 on a device with no AV1
+     * decoder that covers the file (the NVIDIA Shield has none in hardware, and the system's software
+     * one stops at 1080p). Media3 then selects no video track and plays the sound over a black
+     * screen, and nothing noticed. Hand it back like any decode failure: mpv's FFmpeg decodes AV1 with
+     * dav1d. Audio mode turns the video off on purpose, so it never fires there. Once per item; true
+     * when it fired.
+     */
+    private fun reportUndecodableVideo(tracks: Tracks): Boolean {
+        if (undecodableVideoReported || audioOnly) return false
+        val video = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+        if (video.isEmpty() || video.any { g -> (0 until g.length).any { g.isTrackSupported(it, true) } }) return false
+        undecodableVideoReported = true
+        val mime = video.firstNotNullOfOrNull { g -> (0 until g.length).firstNotNullOfOrNull { g.getTrackFormat(it).sampleMimeType } }
+        android.util.Log.w(TAG, "no video track ExoPlayer can play ($mime) — handing the film back")
+        callbacks.onUndecodableVideo(mime)
+        callbacks.onError(
+            PlaybackFailure.ExoDecode(PlaybackException.getErrorCodeName(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)),
+        )
+        return true
+    }
+    private var undecodableVideoReported = false
+
     /** Build (if needed) and start playback of [url] at [positionMs] on [surface], selecting the image
      *  subtitle identified by [subLang]/[subTypeIndex] (the track the user picked in mpv's list).
      *  [fallback] = engine-fallback playback after a terminal mpv failure: no subtitle is auto-selected
@@ -395,6 +422,7 @@ class ExoSubtitleEngine(
         firstFrameSeen = false
         hasVideoTrack = true
         undecodableAudioReported = false
+        undecodableVideoReported = false
         // The outgoing item's bitrate first (it needs the old player and the old passive count), then a
         // fresh passive count for this one.
         rememberFilmBitrate()

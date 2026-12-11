@@ -6073,6 +6073,7 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	no audio track ExoPlayer can play ($formats) — handing the film back
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	no text track matches the picked subtitle (index=$pendingSubTypeIndex lang=$pendingSubLang) — leaving subtitles off
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	no video frame after ${noVideoTimeoutMs()}ms — falling back
+1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	no video track ExoPlayer can play ($mime) — handing the film back
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	no video track in this file — audio-only, no-video watchdog disarmed
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	off
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	passthrough audio: re-priming the output after the track change
@@ -6522,6 +6523,8 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	7.1
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	8MiB
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	://
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	AV1 at ${load.currentWidthPx}x${load.currentHeightPx} has no hardware decoder
+1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	AV1 with no decoder on ExoPlayer — mpv starts in software (dav1d)
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	Android SDK built for
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	CC software-decode override ${if (on) "ON" else "OFF"} (height=${load.currentHeightPx}px)
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	CC track selected but software decode not viable (height=${load.currentHeightPx}px, gl=${!glUnsupported}) — captions may stay empty
@@ -6596,7 +6599,7 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audioFormat=${getPropertyString("audio-format")}
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audiotrack
 4	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	auto
-2	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	av1
+3	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	av1
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	avc
 1	regex	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	both surface and native_window are null
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	c2.android
@@ -6867,7 +6870,7 @@
 2	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	video-sync
 1	log	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	video-sync=${getPropertyString("video-sync")}
 1	technical	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	video-unscaled
-1	mime	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	video/av01
+2	mime	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	video/av01
 1	mime	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	video/avc
 1	mime	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	video/hevc
 1	mime	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	video/mp4v-es
@@ -7061,6 +7064,14 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/SmartBuffer.kt	gib
 1	technical	player-core/src/main/java/tv/own/owntv/player/SmartBuffer.kt	kib
 1	technical	player-core/src/main/java/tv/own/owntv/player/SmartBuffer.kt	mib
+1	regex	player-core/src/main/java/tv/own/owntv/player/SoftwareAv1.kt	(?m)^CPU part\\s*:\\s*(0x[0-9a-fA-F]+)
+1	file-path	player-core/src/main/java/tv/own/owntv/player/SoftwareAv1.kt	/proc/cpuinfo
+1	technical	player-core/src/main/java/tv/own/owntv/player/SoftwareAv1.kt	0xc07
+1	technical	player-core/src/main/java/tv/own/owntv/player/SoftwareAv1.kt	0xd03
+1	technical	player-core/src/main/java/tv/own/owntv/player/SoftwareAv1.kt	0xd04
+1	technical	player-core/src/main/java/tv/own/owntv/player/SoftwareAv1.kt	0xd05
+1	technical	player-core/src/main/java/tv/own/owntv/player/SoftwareAv1.kt	0xd46
+1	technical	player-core/src/main/java/tv/own/owntv/player/SoftwareAv1.kt	0xd80
 1	empty	player-core/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	\0
 1	protocol	player-core/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	DASH
 1	protocol	player-core/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	HLS
