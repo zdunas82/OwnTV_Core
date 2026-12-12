@@ -134,6 +134,7 @@ class ExoSubtitleEngine(
     @Volatile private var audioOnly = false
     private val noVideoWatchdog = NoFrameWatchdog {
         if (!firstFrameSeen && hasVideoTrack && !audioOnly) {
+            if (stillGettingThere()) return@NoFrameWatchdog
             android.util.Log.w(
                 TAG,
                 "no video frame after ${noVideoTimeoutMs()}ms — falling back " +
@@ -153,6 +154,28 @@ class ExoSubtitleEngine(
             }
             callbacks.onError(PlaybackFailure.AudioNoVideo)
         }
+    }
+
+    private val firstFrameWait = FirstFrameWait()
+    private var noVideoArmedAt = 0L
+
+    /** The picture is late, not missing: look again a little later. See [FirstFrameWait]. */
+    private fun stillGettingThere(): Boolean {
+        val counters = player?.videoDecoderCounters?.also { it.ensureUpdated() }
+        val waiting = firstFrameWait.keepWaiting(
+            elapsedMs = android.os.SystemClock.elapsedRealtime() - noVideoArmedAt,
+            framesQueued = counters?.queuedInputBufferCount ?: 0,
+            framesSkipped = counters?.skippedOutputBufferCount ?: 0,
+            archive = isArchiveItem,
+        )
+        if (waiting) {
+            android.util.Log.i(
+                TAG,
+                "no video frame yet, but still moving (queued=${counters?.queuedInputBufferCount} skipped=${counters?.skippedOutputBufferCount})",
+            )
+            noVideoWatchdog.arm(FirstFrameWait.RECHECK_MS)
+        }
+        return waiting
     }
 
     /**
@@ -437,7 +460,11 @@ class ExoSubtitleEngine(
         audioWatchdog.reset()
         noVideoWatchdog.disarm()
         // Nothing to wait for while Audio Mode is on — the video track is deselected on purpose.
-        if (!audioOnly) noVideoWatchdog.arm(noVideoTimeoutMs())
+        if (!audioOnly) {
+            firstFrameWait.reset()
+            noVideoArmedAt = android.os.SystemClock.elapsedRealtime()
+            noVideoWatchdog.arm(noVideoTimeoutMs())
+        }
 
         // Applied per item, before prepare: the factory is created once but each load builds a fresh
         // data source from it, so a changed UA/header set takes effect without rebuilding the player.

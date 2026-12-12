@@ -6073,6 +6073,7 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	no audio track ExoPlayer can play ($formats) — handing the film back
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	no text track matches the picked subtitle (index=$pendingSubTypeIndex lang=$pendingSubLang) — leaving subtitles off
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	no video frame after ${noVideoTimeoutMs()}ms — falling back
+1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	no video frame yet, but still moving (queued=${counters?.queuedInputBufferCount} skipped=${counters?.skippedOutputBufferCount})
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	no video track ExoPlayer can play ($mime) — handing the film back
 1	log	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	no video track in this file — audio-only, no-video watchdog disarmed
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	off
@@ -6092,6 +6093,7 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	vtt
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	webvtt
 1	technical	player-core/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	x-vnd.on2.vp9
+1	protocol	player-core/src/main/java/tv/own/owntv/player/FilmWatchdog.kt	.avi
 1	log	player-core/src/main/java/tv/own/owntv/player/HeroPreviewEngine.kt	Hero preview error: ${error.errorCodeName}
 1	log	player-core/src/main/java/tv/own/owntv/player/HeroPreviewEngine.kt	Hero preview play failed for ${HttpClient.redactUrl(url)}
 1	log	player-core/src/main/java/tv/own/owntv/player/HeroPreviewEngine.kt	Hero preview produced no frame in ${NO_FRAME_TIMEOUT_MS}ms — falling back to the poster

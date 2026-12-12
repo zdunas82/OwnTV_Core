@@ -101,4 +101,12 @@ class FilmWatchdogTest {
         for (ms in 0L..5_000L step 1_000L) assertEquals(Step.WAIT, w.step(tick(elapsedMs = ms, fileLoaded = ms > 2_000), noBitrate))
         assertFalse(w.openedAtPos >= 0)
     }
+
+    @Test
+    fun `an AVI gets longer to open`() = runBlocking {
+        val avi = FilmWatchdog.openLimitMs("http://h/movie/u/p/1.AVI?x=1")
+        assertEquals(Step.WAIT, FilmWatchdog().step(tick(elapsedMs = 25_000).copy(openLimitMs = avi), noBitrate))
+        assertEquals(Step.OPEN_RESET, FilmWatchdog().step(tick(elapsedMs = 25_001).copy(openLimitMs = avi), noBitrate))
+        assertEquals(10_000L, FilmWatchdog.openLimitMs("http://h/movie/u/p/1.mkv?name=a.avi"))
+    }
 }

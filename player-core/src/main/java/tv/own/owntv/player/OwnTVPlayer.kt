@@ -3394,7 +3394,7 @@ class OwnTVPlayer(
         // (which recovers at the next keyframe) and only then surface a clear error. Live is excluded:
         // it recovers on its own, and audio-only radio channels are legitimate.
         // Three stages, each measured from load.loadStartTime and each with its own recovery:
-        //   Stage 1 (no FILE_LOADED after 10s) — the demuxer never opened the file, likely a malformed
+        //   Stage 1 (no FILE_LOADED after 10s, 25s for an AVI) — the demuxer never opened the file, likely a malformed
         //           MP4 where avformat_find_stream_info hangs.
         //   Stage 2 (loaded, no height and no bitrate after 6s) — moov-at-end: FILE_LOADED fired but the
         //           metadata that follows it never arrived.
@@ -3428,6 +3428,7 @@ class OwnTVPlayer(
                         archive = item.archiveThisItem,
                         triedFrozenReset = item.triedFrozenReset,
                         triedOpenReset = item.triedOpenReset,
+                        openLimitMs = FilmWatchdog.openLimitMs(url),
                     )
                     // Read off-thread: this loop runs on the main scope, and a blocking JNI read
                     // per tick is exactly what the threading rule at the top of this file forbids.

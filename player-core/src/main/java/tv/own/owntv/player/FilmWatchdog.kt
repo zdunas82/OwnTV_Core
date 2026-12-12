@@ -27,6 +27,8 @@ internal class FilmWatchdog {
         val archive: Boolean,
         val triedFrozenReset: Boolean,
         val triedOpenReset: Boolean,
+        /** How long mpv may take to open this file, see [openLimitMs]. */
+        val openLimitMs: Long = OPEN_LIMIT_MS,
     )
 
     enum class Step {
@@ -80,9 +82,24 @@ internal class FilmWatchdog {
         // bitrate — stage 2's and stage 3's signature. Only stand down once audio is demonstrably progressing.
         if (t.fileLoaded && t.elapsedMs > 5_000 && t.positionMs > 0 && t.noVideoTrack) return Step.NO_VIDEO_TRACK
         if (!t.fileLoaded && t.sessionRefused) return Step.SESSION_REFUSED
-        if (!t.fileLoaded && t.elapsedMs > 10_000) return if (!t.triedOpenReset) Step.OPEN_RESET else Step.OPEN_AGAIN
+        if (!t.fileLoaded && t.elapsedMs > t.openLimitMs) return if (!t.triedOpenReset) Step.OPEN_RESET else Step.OPEN_AGAIN
         if (t.fileLoaded && t.elapsedMs > 6_000 && t.decoderHadTime && !bitrateKnown()) return Step.LOADED_NO_METADATA
         if (t.fileLoaded && t.elapsedMs > 7_000 && t.decoderHadTime) return Step.NO_FRAME
         return Step.WAIT
+    }
+
+    companion object {
+        private const val OPEN_LIMIT_MS = 10_000L
+        private const val AVI_OPEN_LIMIT_MS = 25_000L
+
+        /**
+         * mpv reads an AVI's header, its index at the end of the file, the header again and then the resume
+         * point, each over a connection of its own. Where the server takes two or three seconds to answer
+         * that is over 10 s of honest work, and a reset only made it start again.
+         */
+        fun openLimitMs(url: String): Long {
+            val path = url.trim().substringBefore('#').substringBefore('?')
+            return if (path.endsWith(".avi", ignoreCase = true)) AVI_OPEN_LIMIT_MS else OPEN_LIMIT_MS
+        }
     }
 }
