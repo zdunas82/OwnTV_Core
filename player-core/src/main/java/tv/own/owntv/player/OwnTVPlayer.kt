@@ -512,6 +512,8 @@ class OwnTVPlayer(
         // lowering it re-opens the fault it was raised to fix.
         // ESTIMATED. The longest of the release waits because it covers the full engine swap, where
         // the outgoing decoder is torn down and the incoming one is built immediately after.
+        /** How far into a film that started on ExoPlayer the mpv core is built ([deferMpvInit]). */
+        const val MPV_DEFERRED_INIT_MS = 6_000L
         const val DECODER_RELEASE_MS = 600L        // outgoing engine's MediaCodec release (engine swap / next episode)
         // A live mpv channel at or below this frame rate gets the next zap a fresh surface (see loadUrl).
         const val LOW_FPS_SURFACE_RESET = 30.5f
@@ -2390,6 +2392,7 @@ class OwnTVPlayer(
             android.util.Log.w(TAG, "AV1 with no decoder on ExoPlayer — mpv starts in software (dav1d)")
             item.forceSoftwareThisLoad = true
         }
+        ensureInit() // a film that started on ExoPlayer may hand over before its deferred mpv build ran
         deactivateExo()
         _buffering.value = true
         // The software path needs mpv's vo/hwdec switched before the file opens — the rescue rungs' reload.
@@ -2422,6 +2425,7 @@ class OwnTVPlayer(
             else if (selSub != null) item.pendingSelectSubOrdinal = selSub.typeIndex.takeIf { it >= 0 }
             item.exoPrimaryThisItem = false
             item.exoFailureBeforeMpv = null
+            ensureInit() // mpv takes over; on a film that started on ExoPlayer it may not be built yet
             deactivateExo() // releases Exo's codec
             item.triedExoVodFallback = false // re-arm the auto-fallback for the manual choice
             // The click is a per-item exception to the global setting, so it also re-opens the handover
@@ -2639,6 +2643,7 @@ class OwnTVPlayer(
         if (item.exoVodFallback) return // mpv already failed this item — never hand it back mid-fallback
         val url = currentUrl ?: return
         val pos = _position.value
+        ensureInit() // mpv takes over; on a film that started on ExoPlayer it may not be built yet
         deactivateExo() // releases Exo's codec
         error?.let { toast(toastRenderer.render(it)) }
         item.pendingSelectSid = thenSelectSid
@@ -3070,6 +3075,43 @@ class OwnTVPlayer(
     }
 
     /** Move a legacy URL-keyed VOD pin onto the stable content key (no-op without one). */
+    /** The per-item engine pin: true = ExoPlayer, false = mpv, null = none. [migrate] moves a pin still
+     *  kept under the URL onto the item's stable key; only the load that commits to an engine does that. */
+    private fun vodPinnedToExo(url: String, pinKey: String?, migrate: Boolean): Boolean? = when {
+        pinKey != null && pinKey in vodPinnedMpv -> false
+        pinKey != null && pinKey in vodPinnedExo -> true
+        url in vodPinnedMpv -> { if (migrate) migrateVodPin(url, pinKey); false }
+        url in vodPinnedExo -> { if (migrate) migrateVodPin(url, pinKey); true }
+        else -> null
+    }
+
+    /** Poterx: catch-up and live rewind start on ExoPlayer whatever the Movies & Series setting says;
+     *  only an "only" setting keeps its engine (see the note in [loadUrl]). */
+    private fun vodEngineRule(vodEngine: EnginePreference, isArchive: Boolean): EnginePreference = when {
+        !isArchive -> vodEngine
+        vodEngine == EnginePreference.MPV_ONLY -> vodEngine
+        vodEngine == EnginePreference.EXO_ONLY -> vodEngine
+        else -> EnginePreference.EXO_FIRST
+    }
+
+    /** Whether a new VOD load starts on ExoPlayer — the same rule [loadUrl] applies, without side effects. */
+    private fun startsOnExo(url: String, pinKey: String?, isArchive: Boolean): Boolean =
+        currentDrm != null ||
+            (vodPinnedToExo(url, pinKey, migrate = false) ?: !vodEngineRule(vodEngineOverride ?: vodEngine, isArchive).startsOnMpv)
+
+    /** Builds the mpv core a few seconds into a film that started on ExoPlayer, off its start; [scope] is
+     *  cancelled on [release], so it never outlives the player. */
+    private fun deferMpvInit() {
+        deferredMpvInit?.cancel()
+        deferredMpvInit = scope.launch {
+            delay(MPV_DEFERRED_INIT_MS)
+            ensureInit()
+        }
+    }
+
+    /** [deferMpvInit]'s pending build; [stop] drops it, the next mpv load builds the core itself. */
+    private var deferredMpvInit: kotlinx.coroutines.Job? = null
+
     private fun migrateVodPin(url: String, stableKey: String?) {
         if (stableKey == null) return
         scope.launch { vodEngineStore.migrateKey(url, stableKey) }
@@ -3088,7 +3130,14 @@ class OwnTVPlayer(
         // Internal retries keep the current item's notice; a new item must never inherit it.
         if (resetRetries) clearToast()
         abandonedLiveUrl = null
-        ensureInit()
+        // A film that starts on ExoPlayer does not wait for the mpv core: building it (native libraries,
+        // ~60 options, its log reader) on the main thread held back the player screen and ExoPlayer's
+        // first request on the first film of a session. It is built a few seconds into the film
+        // ([deferMpvInit]), or at once when playback moves to mpv ([fallbackToMpvVod], [revertToMpv],
+        // [toggleVodEngine]). Catch-up keeps the old order: it is opened from a live channel mpv plays.
+        val mpvInitDeferred = !initialized && !isLive && !isArchive && resetRetries &&
+            startsOnExo(url, meta.contentKey, isArchive = false)
+        if (!mpvInitDeferred) ensureInit()
         restoreTrimmedCache()
         // THE per-load reset. Everything this load must not inherit from the previous one is in
         // [LoadState], so forgetting it is one assignment that cannot be partially done. The four values
@@ -3233,13 +3282,7 @@ class OwnTVPlayer(
         // chosen engine. The cost is that a genuinely undecodable file pays its fallback on every open;
         // the user's remedy is the toggle, which is one click and visible.
         val pinKey = meta.contentKey
-        val pinnedToExo: Boolean? = when {
-            pinKey != null && pinKey in vodPinnedMpv -> false
-            pinKey != null && pinKey in vodPinnedExo -> true
-            url in vodPinnedMpv -> { migrateVodPin(url, pinKey); false }
-            url in vodPinnedExo -> { migrateVodPin(url, pinKey); true }
-            else -> null
-        }
+        val pinnedToExo: Boolean? = vodPinnedToExo(url, pinKey, migrate = true)
         // A protected item can only play on ExoPlayer, which has the CDM; mpv has none. That
         // outranks both the setting and a per-item pin, because the alternative is not a slower route
         // but no route at all.
@@ -3251,12 +3294,7 @@ class OwnTVPlayer(
         // toggle, keeps them on mpv. mpv opens an archive on the copy path (hardware decode, every frame
         // copied through the GPU): on a Google TV Streamer (MediaTek) that dropped 2666 frames of a 1080p50
         // catch-up, where ExoPlayer, decoding straight to the surface, dropped none.
-        val engineRule = when {
-            !isArchive -> vodEngine
-            vodEngine == tv.own.owntv.core.player.EnginePreference.MPV_ONLY -> vodEngine
-            vodEngine == tv.own.owntv.core.player.EnginePreference.EXO_ONLY -> vodEngine
-            else -> tv.own.owntv.core.player.EnginePreference.EXO_FIRST
-        }
+        val engineRule = vodEngineRule(vodEngine, isArchive)
         val startOnExo = if (drmProtected) true else pinnedToExo ?: !engineRule.startsOnMpv
         // A pin that contradicts an "only" setting re-opens the handover for this one item: the user
         // named an engine for it *against* the global rule, so locking that item to the engine they
@@ -3324,6 +3362,7 @@ class OwnTVPlayer(
                 startExo(url, startPositionMs, surface, sub = null)
                 if (startPaused) exoEngine?.pause()
             }
+            if (mpvInitDeferred) deferMpvInit()
             return
         }
         // Mute is a global mpv property, so set it now (applies whenever the file actually loads). The
@@ -4087,6 +4126,7 @@ class OwnTVPlayer(
 
     fun stop() {
         clearToast()
+        deferredMpvInit?.cancel() // left the film before mpv was needed: no build while browsing
         deactivateExo() // give the surface back to mpv before tearing down
         load.pendingExoStart = false
         loadGeneration++ // cancels any queued-but-not-yet-executed load
@@ -4382,7 +4422,6 @@ class OwnTVPlayer(
     // --- Surface (driven by the MpvVideoSurface view) ---
     fun attachSurface(surface: Surface) {
         assertMainThread("attachSurface")
-        ensureInit()
         attachedSurface = surface
         surfaceAttached = true
         val gen = ++surfaceGeneration
@@ -4402,6 +4441,7 @@ class OwnTVPlayer(
         }
         // ExoPlayer owns playback right now (ordinary Surface recreation) → give it the new surface.
         if (exoActive) { exoEngine?.setSurface(surface); return }
+        ensureInit() // only mpv takes the surface from here on; ExoPlayer's paths above need no mpv core
         // On the worker: taking a new surface re-creates mpv's video output, which after a 4K item held
         // the main thread for up to 2 s. The waiting load below queues behind it, so it still opens on
         // the surface.

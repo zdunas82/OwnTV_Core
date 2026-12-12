@@ -748,7 +748,10 @@ class ExoSubtitleEngine(
         val builtTargetBytes = if (isArchiveItem) ArchiveSeek.targetBytes(filmBytes, heapCapBytes) else filmBytes
         android.util.Log.i(TAG, "film_buffer max=${maxBufferMs}ms bytes=$builtTargetBytes bitrateHint=${lastFilmBitrateBps ?: -1} heapClassMb=$heapClassMb")
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(minBufferMs, maxBufferMs, 2_500, 5_000)
+            // Playback starts once 1 s is buffered (Media3's default, and what Poterx TV Light uses); the
+            // 2.5 s this waited for held every film's picture and sound back. After a stall it still
+            // waits for 5 s, so a slow server does not stall again straight away.
+            .setBufferDurationsMs(minBufferMs, maxBufferMs, 1_000, 5_000)
             .setBackBuffer(archiveBackBufferMs, archiveBackBufferMs > 0)
             // Durations alone are not a memory bound: at 120 s (the top RAM tier) a 4K stream can ask the
             // allocator for hundreds of MB before the duration target is met, and a TV app dies long
