@@ -3085,10 +3085,19 @@ class OwnTVPlayer(
         else -> null
     }
 
+    /** Poterx: catch-up and live rewind start on ExoPlayer whatever the Movies & Series setting says;
+     *  only an "only" setting keeps its engine (see the note in [loadUrl]). */
+    private fun vodEngineRule(vodEngine: EnginePreference, isArchive: Boolean): EnginePreference = when {
+        !isArchive -> vodEngine
+        vodEngine == EnginePreference.MPV_ONLY -> vodEngine
+        vodEngine == EnginePreference.EXO_ONLY -> vodEngine
+        else -> EnginePreference.EXO_FIRST
+    }
+
     /** Whether a new VOD load starts on ExoPlayer — the same rule [loadUrl] applies, without side effects. */
     private fun startsOnExo(url: String, pinKey: String?, isArchive: Boolean): Boolean =
         currentDrm != null ||
-            (vodPinnedToExo(url, pinKey, migrate = false) ?: !VodRouting.rule(vodEngineOverride ?: vodEngine, isArchive, url).startsOnMpv)
+            (vodPinnedToExo(url, pinKey, migrate = false) ?: !vodEngineRule(vodEngineOverride ?: vodEngine, isArchive).startsOnMpv)
 
     /** Builds the mpv core a few seconds into a film that started on ExoPlayer, off its start; [scope] is
      *  cancelled on [release], so it never outlives the player. */
@@ -3285,8 +3294,7 @@ class OwnTVPlayer(
         // toggle, keeps them on mpv. mpv opens an archive on the copy path (hardware decode, every frame
         // copied through the GPU): on a Google TV Streamer (MediaTek) that dropped 2666 frames of a 1080p50
         // catch-up, where ExoPlayer, decoding straight to the surface, dropped none.
-        // An AVI file goes the other way and starts on mpv: see [VodRouting.isAvi].
-        val engineRule = VodRouting.rule(vodEngine, isArchive, url)
+        val engineRule = vodEngineRule(vodEngine, isArchive)
         val startOnExo = if (drmProtected) true else pinnedToExo ?: !engineRule.startsOnMpv
         // A pin that contradicts an "only" setting re-opens the handover for this one item: the user
         // named an engine for it *against* the global rule, so locking that item to the engine they

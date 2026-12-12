@@ -797,7 +797,7 @@ class ExoSubtitleEngine(
             .setRenderersFactory(renderers)
             .setMediaSourceFactory(
                 SdrHlsRouting(
-                    DefaultMediaSourceFactory(dataSource, extractors),
+                    DefaultMediaSourceFactory(dataSource, AviRepairExtractorsFactory(extractors)),
                     androidx.media3.exoplayer.hls.HlsMediaSource.Factory(dataSource)
                         .setPlaylistParserFactory(SdrVariants.ParserFactory { true }),
                 ) { preferSdr }.setDrmSessionManagerProvider(tv.own.owntv.core.drm.InlineClearKeyDrmProvider),
