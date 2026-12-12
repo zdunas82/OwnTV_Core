@@ -6007,6 +6007,15 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	passthrough
 1	log	player-core/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	stereo-only sink unavailable, using device capabilities
 1	technical	player-core/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	·
+1	protocol	player-core/src/main/java/tv/own/owntv/player/AviRepair.kt	LIST
+1	protocol	player-core/src/main/java/tv/own/owntv/player/AviRepair.kt	db
+1	protocol	player-core/src/main/java/tv/own/owntv/player/AviRepair.kt	dc
+1	protocol	player-core/src/main/java/tv/own/owntv/player/AviRepair.kt	hdrl
+1	protocol	player-core/src/main/java/tv/own/owntv/player/AviRepair.kt	idx1
+1	protocol	player-core/src/main/java/tv/own/owntv/player/AviRepair.kt	movi
+1	protocol	player-core/src/main/java/tv/own/owntv/player/AviRepair.kt	strh
+1	protocol	player-core/src/main/java/tv/own/owntv/player/AviRepair.kt	strl
+1	protocol	player-core/src/main/java/tv/own/owntv/player/AviRepair.kt	wb
 1	log	player-core/src/main/java/tv/own/owntv/player/ContentFds.kt	ContentFds
 1	log	player-core/src/main/java/tv/own/owntv/player/ContentFds.kt	cannot open a descriptor for a document — letting mpv fail it
 1	uri	player-core/src/main/java/tv/own/owntv/player/ContentFds.kt	content://

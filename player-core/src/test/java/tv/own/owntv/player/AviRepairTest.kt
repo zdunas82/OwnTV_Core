@@ -141,6 +141,100 @@ class AviRepairTest {
         assertEquals(MimeTypes.AUDIO_AC3, player.audio.format.sampleMimeType)
     }
 
+    // ---- jumps ------------------------------------------------------------------------------------
+
+    @Test
+    fun `a film resumed at once starts at a key frame close by, with the sound in its place`() {
+        assertResumes(Player(unevenFilm()))
+    }
+
+    /** A key frame every 320 ms; the sound of 5000 is stored by the picture of 4500, so 4480 or the one before. */
+    private fun assertResumes(player: Player) {
+        player.open().seek(timeMs = 5000).play()
+        assertTrue("${player.video.timesMs.first()}", player.video.timesMs.first() in 4160L..4480L)
+        assertTrue(player.video.samples.first().key)
+        assertEquals(160 - player.video.timesMs.first().toInt() / 40, player.video.samples.size)
+        assertEveryPictureInItsPlace(player)
+        assertEveryFrameInItsPlace(player)
+        assertTrue(player.audio.timesMs.first() <= 5000)
+    }
+
+    @Test
+    fun `the stock map starts far too early and loses its place`() {
+        val file = unevenFilm()
+        val stock = Player(file, repaired = false).open().seek(timeMs = 5000)
+        val repaired = Player(file).open().seek(timeMs = 5000)
+        assertTrue("${repaired.startedAt} - ${stock.startedAt}", repaired.startedAt - stock.startedAt > 45 * 49)
+        stock.play()
+        val first = stock.video.samples.first()
+        assertTrue(first.timeUs / 1000 != numberOf(first) * 40L)
+    }
+
+    @Test
+    fun `jumps forth and back keep every picture and sound in its place`() {
+        val player = Player(unevenFilm()).play(maxSamples = 30)
+        for (timeMs in listOf(6000L, 1000, 3333, 40, 5999, 0)) {
+            player.seek(timeMs).play()
+            assertTrue(player.video.timesMs.first() <= timeMs)
+            assertTrue(player.audio.timesMs.first() <= timeMs)
+            assertEveryPictureInItsPlace(player)
+            assertEveryFrameInItsPlace(player)
+        }
+    }
+
+    @Test
+    fun `a jump to the start reads the sound stored before the first picture`() {
+        val player = Player(unevenFilm()).play(maxSamples = 30).seek(timeMs = 0).play()
+        assertEquals(0L, player.audio.timesMs.first())
+        assertEquals(0L, player.video.timesMs.first())
+        assertEquals(160, player.video.samples.size)
+    }
+
+    @Test
+    fun `an index that counts from the start of the file is read too`() {
+        assertResumes(Player(unevenFilm(fromFileStart = true)))
+    }
+
+    @Test
+    fun `tracks that need no repair land in their place as well`() {
+        // H.264 and AAC with one frame a chunk, 32 ms each.
+        val sound = chunks(frames = 200, perChunk = 1)
+        val player = Player(avi(numbered(160), sound, fourcc = "H264", soundByTime = true, aac = true))
+        assertResumes(player)
+        assertEquals(MimeTypes.AUDIO_AAC, player.audio.format.sampleMimeType)
+    }
+
+    @Test
+    fun `without an index the film still plays`() {
+        val player = Player(avi(numbered(16), chunks(frames = 20, perChunk = 2), index = false)).play()
+        assertEveryPictureInItsPlace(player, count = 16)
+        assertEquals(20, player.audio.samples.size)
+    }
+
+    /** 160 pictures and 200 sound frames, 6.4 s each; the sound in many small chunks first, then in large ones. */
+    private fun unevenFilm(fromFileStart: Boolean = false) = avi(
+        numbered(160),
+        chunks(frames = 80, perChunk = 1) + chunks(frames = 120, perChunk = 8, first = 80),
+        soundByTime = true,
+        fromFileStart = fromFileStart,
+    )
+
+    /** Pictures that carry their number, every eighth a key frame. */
+    private fun numbered(count: Int) = List(count) { picture(if (it % 8 == 0) I else P).also { p -> p[p.lastIndex] = it.toByte() } }
+
+    private fun numberOf(picture: Sample) = picture.data.last().toInt() and 0xFF
+
+    private fun assertEveryPictureInItsPlace(player: Player, count: Int? = null) {
+        player.video.samples.forEach { assertEquals(numberOf(it) * 40L, it.timeUs / 1000) }
+        assertTrue(player.video.samples.isNotEmpty())
+        count?.let { assertEquals(it, player.video.samples.size) }
+    }
+
+    private fun assertEveryFrameInItsPlace(player: Player) {
+        player.audio.samples.forEach { assertEquals((it.data[FRAME_NUMBER_AT].toInt() and 0xFF) * FRAME_MS.toDouble(), it.timeUs / 1000.0, 1.0) }
+        assertTrue(player.audio.samples.isNotEmpty())
+    }
+
     // ---- the file ---------------------------------------------------------------------------------
 
     private fun picture(type: Int): ByteArray =
@@ -157,9 +251,22 @@ class AviRepairTest {
             }
         }.chunked(perChunk) { it.reduce(ByteArray::plus) }
 
-    /** 25 pictures a second; the sound is spread evenly between them. */
-    private fun avi(video: List<ByteArray>, audio: List<ByteArray> = emptyList(), fourcc: String = "XVID"): ByteArray {
+    /**
+     * 25 pictures a second; the chunks of sound are spread evenly between them, or with [soundByTime] each
+     * stands half a second before its time, as most files have it.
+     */
+    private fun avi(
+        video: List<ByteArray>,
+        audio: List<ByteArray> = emptyList(),
+        fourcc: String = "XVID",
+        soundByTime: Boolean = false,
+        aac: Boolean = false,
+        fromFileStart: Boolean = false,
+        index: Boolean = true,
+    ): ByteArray {
         val soundBytes = audio.sumOf { it.size }
+        // AC-3 counts bytes; AAC counts chunks of 32 ms and says so with a sample size of 0.
+        val soundHeader = if (aac) ints(0, 0, 0, 0, 32, 1000, 0, audio.size, 0, 0, 0, 0, 0) else ints(0, 0, 0, 0, 1, 8000, 0, soundBytes, 0, 0, 1, 0, 0)
         val streams = buildList {
             add(
                 list(
@@ -172,27 +279,30 @@ class AviRepairTest {
                 add(
                     list(
                         "strl",
-                        chunk("strh", text("auds") + ints(0, 0, 0, 0, 1, 8000, 0, soundBytes, 0, 0, 1, 0, 0)) +
-                            chunk("strf", shorts(0x2000, 2) + ints(48_000, 8000) + shorts(1, 0, 0)),
+                        chunk("strh", text("auds") + soundHeader) +
+                            chunk("strf", shorts(if (aac) 0xFF else 0x2000, 2) + ints(48_000, 8000) + shorts(1, 0, 0)),
                     ),
                 )
             }
         }.reduce(ByteArray::plus)
-        val header = list("hdrl", chunk("avih", ints(40_000, 0, 0, 0x10, video.size, 0, if (audio.isEmpty()) 1 else 2, 0, 640, 360, 0, 0, 0, 0)) + streams)
+        val header = list("hdrl", chunk("avih", ints(40_000, 0, 0, if (index) 0x10 else 0, video.size, 0, if (audio.isEmpty()) 1 else 2, 0, 640, 360, 0, 0, 0, 0)) + streams)
 
         val movi = ByteArrayOutputStream().apply { write(text("movi")) }
-        val index = ByteArrayOutputStream()
+        val entries = ByteArrayOutputStream()
+        val moviAt = if (fromFileStart) 12 + header.size + 8 else 0
         fun add(name: String, data: ByteArray, key: Boolean) {
-            index.write(text(name) + ints(if (key) 0x10 else 0, movi.size(), data.size))
+            entries.write(text(name) + ints(if (key) 0x10 else 0, moviAt + movi.size(), data.size))
             movi.write(chunk(name, data))
         }
         val sound = audio.toMutableList()
+        fun soundSoFarMs(): Int = (soundBytes - sound.sumOf { chunk -> chunk.size }) / 8
         video.forEachIndexed { i, picture ->
+            while (soundByTime && sound.isNotEmpty() && soundSoFarMs() <= i * 40 + 500) add("01wb", sound.removeAt(0), key = true)
             add("00dc", picture, key = picture.indices.any { picture.startsPictureAt(it) && picture[it + 4].toInt() and 0xC0 == 0 })
-            while (sound.isNotEmpty() && audio.size - sound.size <= (i + 1) * audio.size / video.size) add("01wb", sound.removeAt(0), key = true)
+            while (!soundByTime && sound.isNotEmpty() && audio.size - sound.size <= (i + 1) * audio.size / video.size) add("01wb", sound.removeAt(0), key = true)
         }
         sound.forEach { add("01wb", it, key = true) }
-        val body = text("AVI ") + header + chunk("LIST", movi.toByteArray()) + chunk("idx1", index.toByteArray())
+        val body = text("AVI ") + header + chunk("LIST", movi.toByteArray()) + if (index) chunk("idx1", entries.toByteArray()) else chunk("JUNK", ByteArray(16))
         return text("RIFF") + ints(body.size) + body
     }
 
@@ -245,7 +355,7 @@ class AviRepairTest {
 
     private class Player(private val file: ByteArray, repaired: Boolean = true) : ExtractorOutput {
         private val tracks = mutableMapOf<Int, Track>()
-        private lateinit var seekMap: SeekMap
+        private var map: SeekMap? = null
         private var position = 0L
         private val extractor: Extractor =
             AviExtractor(0, SubtitleParser.Factory.UNSUPPORTED).let { if (repaired) AviRepairExtractor(it) else it }
@@ -257,11 +367,16 @@ class AviRepairTest {
 
         override fun track(id: Int, type: Int): TrackOutput = tracks.getOrPut(id) { Track() }
         override fun endTracks() = Unit
-        override fun seekMap(seekMap: SeekMap) { this.seekMap = seekMap }
+        override fun seekMap(seekMap: SeekMap) { map = seekMap }
 
-        fun play(maxSamples: Int = Int.MAX_VALUE): Player {
+        /** Reads up to the index, as a film resumed in the middle does before its first jump. */
+        fun open() = readWhile { map == null }
+
+        fun play(maxSamples: Int = Int.MAX_VALUE) = readWhile { tracks.values.sumOf { it.samples.size } < maxSamples }
+
+        private fun readWhile(wanted: () -> Boolean): Player {
             val holder = PositionHolder()
-            while (tracks.values.sumOf { it.samples.size } < maxSamples) {
+            while (wanted()) {
                 var at = position.toInt()
                 val reader = DataReader { target, offset, length ->
                     if (at >= file.size) return@DataReader C.RESULT_END_OF_INPUT
@@ -270,7 +385,7 @@ class AviRepairTest {
                 }
                 val input = DefaultExtractorInput(reader, position, file.size.toLong())
                 var result = Extractor.RESULT_CONTINUE
-                while (result == Extractor.RESULT_CONTINUE && tracks.values.sumOf { it.samples.size } < maxSamples) {
+                while (result == Extractor.RESULT_CONTINUE && wanted()) {
                     result = extractor.read(input, holder)
                 }
                 when (result) {
@@ -282,11 +397,17 @@ class AviRepairTest {
             return this
         }
 
-        fun seek(timeMs: Long) {
-            val point = seekMap.getSeekPoints(timeMs * 1000).first
+        /** Where the last jump started to read. */
+        val startedAt get() = jump
+        private var jump = 0L
+
+        fun seek(timeMs: Long): Player {
+            val point = checkNotNull(map).getSeekPoints(timeMs * 1000).first
             tracks.values.forEach(Track::clear)
             position = point.position
+            jump = position
             extractor.seek(point.position, timeMs * 1000)
+            return this
         }
     }
 
