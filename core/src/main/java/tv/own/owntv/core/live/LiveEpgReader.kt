@@ -68,7 +68,10 @@ class LiveEpgReader(
     private val xtreamClient: XtreamClient,
     private val streamUrlResolver: StreamUrlResolver,
 ) {
-    private data class CachedEpg(val at: Long, val data: EpgNowNext)
+    private data class CachedEpg(val at: Long, val data: EpgNowNext) {
+        /** Poterx: fresh enough, and not about a programme that has ended since ([EpgNowNext.trueAt]). */
+        fun holdsAt(now: Long) = now - at < CACHE_TTL_MS && data.trueAt(now)
+    }
 
     /** Written from the IO dispatcher (the now/next fetch) and cleared from Main (EPG mapping/shift
      *  changes), so it cannot be a plain HashMap — concurrent structural modification of one is
@@ -102,7 +105,7 @@ class LiveEpgReader(
     suspend fun nowNext(ch: ChannelEntity, cust: SectionCustomizations, globalShiftMinutes: Int): EpgNowNext? =
         withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
-            cache[ch.id]?.takeIf { now - it.at < CACHE_TTL_MS }?.let { return@withContext it.data }
+            cache[ch.id]?.takeIf { it.holdsAt(now) }?.let { return@withContext it.data }
 
             // 1) Bulk guide via the effective EPG id (manual match overrides the channel's own id).
             val epgKey = (cust.epgMatchResolver.epgIdFor(ch) ?: ch.epgChannelId)?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
@@ -348,7 +351,7 @@ class LiveEpgReader(
      * Deliberately never fetches. See the note in [nowPlayingFor] for what happened when it did.
      */
     private fun cachedNow(channelId: Long, now: Long): XtEpgEntry? {
-        cache[channelId]?.takeIf { now - it.at < CACHE_TTL_MS }?.data?.now
+        cache[channelId]?.takeIf { it.holdsAt(now) }?.data?.now
             ?.takeIf { it.title.isNotBlank() }?.let { return it.copy(description = null) }
         return providerRows[channelId]
             ?.takeIf { now - it.at < CACHE_TTL_MS }

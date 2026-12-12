@@ -16,4 +16,14 @@ data class EpgNowNext(
     /** The airing programme's XMLTV details (categories, year, rating, length) — stored guide only;
      *  null on the short-EPG path, which carries none. */
     val nowDetails: tv.own.owntv.core.parser.EpgDetails? = null,
-)
+) {
+    /**
+     * Poterx: whether this still says what is on at [at]. An answer kept for a few minutes outlives
+     * its programme: without this a channel went on showing the finished film for up to five minutes.
+     */
+    fun trueAt(at: Long): Boolean = when {
+        now != null -> now.stopMs > at
+        next != null -> next.startMs > at
+        else -> true
+    }
+}
