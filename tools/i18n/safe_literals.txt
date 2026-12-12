@@ -7163,6 +7163,9 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/SubtitleShift.kt	webvtt
 2	technical	player-core/src/main/java/tv/own/owntv/player/SurfaceFrameRate.kt	DEPRECATION
 1	technical	player-core/src/main/java/tv/own/owntv/player/VideoQuality.kt	video/
+1	technical	player-core/src/main/java/tv/own/owntv/player/VodRouting.kt	\0
+1	protocol	player-core/src/main/java/tv/own/owntv/player/VodRouting.kt	avi
+1	protocol	player-core/src/main/java/tv/own/owntv/player/VodRouting.kt	divx
 1	log	player-core/src/main/java/tv/own/owntv/player/VolumeBoost.kt	volume boost failed: ${it.javaClass.simpleName}
 1	log	player-core/src/main/java/tv/own/owntv/player/VolumeBoost.kt	volume boost unavailable: ${it.javaClass.simpleName}
 1	log	player-core/src/main/java/tv/own/owntv/player/ZapTiming.kt	(zap key press to first frame ${it}ms)
