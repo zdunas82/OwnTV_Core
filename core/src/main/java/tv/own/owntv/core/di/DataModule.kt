@@ -76,6 +76,9 @@ val dataModule = module {
                 }
                 chain.proceed(out)
             }
+            // Poterx: a panel reached under a second address (HostRedirect); a no-op while no rule is set.
+            .addInterceptor(tv.own.owntv.core.network.HostRedirect.Requests)
+            .addNetworkInterceptor(tv.own.owntv.core.network.HostRedirect.Redirects)
             .build()
     }
     // The playback engines' client: same proxy/DNS/UA/protocol configuration as the singleton above,

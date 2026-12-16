@@ -2474,6 +2474,8 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/network/ExtraTrustAnchors.kt	X.509
 1	log	core/src/main/java/tv/own/owntv/core/network/FirstRead.kt	$name setting not read after ${timeoutMs}ms; going on without it
 1	log	core/src/main/java/tv/own/owntv/core/network/FirstRead.kt	OwnTV-Network
+1	protocol	core/src/main/java/tv/own/owntv/core/network/HostRedirect.kt	$scheme://$host:$port
+2	protocol	core/src/main/java/tv/own/owntv/core/network/HostRedirect.kt	Location
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	\0
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	$1***@
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	$1=***

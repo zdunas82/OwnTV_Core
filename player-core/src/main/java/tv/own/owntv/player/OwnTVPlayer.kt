@@ -1077,8 +1077,9 @@ class OwnTVPlayer(
         val counted = incrementPendingStopCounter(reason)
         try {
             // A document has no path for mpv to open, so it is handed an already-open descriptor
-            // instead. Everything else passes through untouched.
-            command(arrayOf("loadfile", contentFds.playable(url)))
+            // instead. Everything else passes through untouched — except a panel reached under a second
+            // address (Poterx, HostRedirect): mpv's own networking does not pass the shared HTTP client.
+            command(arrayOf("loadfile", contentFds.playable(tv.own.owntv.core.network.HostRedirect.rewrite(url))))
             markActiveFile(true)
         } catch (t: Throwable) {
             if (counted) rollbackPendingStopCounter(reason)
