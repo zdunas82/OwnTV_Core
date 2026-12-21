@@ -3312,7 +3312,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
      * a provider folder is stored as "FOLDER:<Room category id>", and Room content ids are recreated
      * by every sync (the catalog is clear-then-insert), so that value means nothing on another device
      * — restoring it would land the user in an arbitrary category. The stable forms travel:
-     * "ALL" / "FAV" / "HIST" / "CATCHUP" and "CUSTOM:<uuid>", a user-created category whose id really
+     * "ALL" / "FAV" / "HIST" / "CATCHUP" / "RECENT" and "CUSTOM:<uuid>", a user-created category whose id really
      * is portable. Each profile's travel in [exportLastCategories]; [importSettings] still reads the
      * single device-wide values older files carry.
      *
@@ -3324,7 +3324,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
     )
 
     private fun isPortableCategoryKey(value: String): Boolean =
-        value == "ALL" || value == "FAV" || value == "HIST" || value == "CATCHUP" || value.startsWith("CUSTOM:")
+        value == "ALL" || value == "FAV" || value == "HIST" || value == "CATCHUP" || value == "RECENT" || value.startsWith("CUSTOM:")
 
     /** Each profile's portable remembered categories, as `{ "<profileId>": { "last_live_category": … } }`. */
     suspend fun exportLastCategories(): org.json.JSONObject = ProfilePositions.export(

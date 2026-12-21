@@ -151,4 +151,20 @@ class XtreamClientTest {
         val episodes = createClient(json).getSeriesInfo(testSource, "7").episodes
         assertEquals(listOf("302"), episodes.map { it.id })
     }
+
+    /** Poterx: the panel's `added` stamp reaches the channel, as a number or a numeric string. */
+    @Test
+    fun streamLive_readsTheAddedStamp() = runBlocking {
+        val json = """
+            [
+              {"stream_id": 1, "name": "A", "added": "1765800000"},
+              {"stream_id": 2, "name": "B", "added": 1765886400},
+              {"stream_id": 3, "name": "C", "added": "0"},
+              {"stream_id": 4, "name": "D"}
+            ]
+        """.trimIndent()
+        val items = mutableListOf<XtLiveStream>()
+        assertTrue(createClient(json).streamLive(testSource, onItem = { items += it }))
+        assertEquals(listOf(1_765_800_000L, 1_765_886_400L, null, null), items.map { it.added })
+    }
 }

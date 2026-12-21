@@ -300,6 +300,42 @@ interface ChannelDao {
     @Query("SELECT * FROM channels WHERE sourceId IN (:sourceIds) AND catchup = 1 ORDER BY sourceId ASC, sortOrder ASC, name ASC")
     fun pagingCatchupOriginal(sourceIds: List<Long>): PagingSource<Int, ChannelEntity>
 
+    // --- Poterx: Recently added — the newest channels by the provider's `added` stamp, newest first
+    //     (see LiveKey.Recent). [excluded] are the hidden and locked provider folders: they leave BEFORE
+    //     the [limit], so the list still fills when some of the newest channels sit in a hidden folder.
+    //     Never pass an empty [excluded]; listOf(-1L) stands for "none".
+    @Query(
+        "SELECT * FROM channels WHERE sourceId IN (:sourceIds) AND addedAt >= :since " +
+            "AND (categoryId IS NULL OR categoryId NOT IN (:excluded)) " +
+            "ORDER BY addedAt DESC, sourceId ASC, sortOrder ASC, name ASC LIMIT :limit",
+    )
+    fun pagingRecent(sourceIds: List<Long>, since: Long, excluded: List<Long>, limit: Int): PagingSource<Int, ChannelEntity>
+
+    /** [pagingRecent] narrowed to names matching [query] — the search stays inside the same list. */
+    @Query(
+        "SELECT * FROM (SELECT * FROM channels WHERE sourceId IN (:sourceIds) AND addedAt >= :since " +
+            "AND (categoryId IS NULL OR categoryId NOT IN (:excluded)) " +
+            "ORDER BY addedAt DESC, sourceId ASC, sortOrder ASC, name ASC LIMIT :limit) " +
+            "WHERE name LIKE '%' || :query || '%' ORDER BY addedAt DESC, sourceId ASC, sortOrder ASC, name ASC",
+    )
+    fun searchRecent(query: String, sourceIds: List<Long>, since: Long, excluded: List<Long>, limit: Int): PagingSource<Int, ChannelEntity>
+
+    /** [pagingRecent] as a list — the in-player category sheet's pick. */
+    @Query(
+        "SELECT * FROM channels WHERE sourceId IN (:sourceIds) AND addedAt >= :since " +
+            "AND (categoryId IS NULL OR categoryId NOT IN (:excluded)) " +
+            "ORDER BY addedAt DESC, sourceId ASC, sortOrder ASC, name ASC LIMIT :limit",
+    )
+    suspend fun snapshotRecent(sourceIds: List<Long>, since: Long, excluded: List<Long>, limit: Int): List<ChannelEntity>
+
+    /** How many channels [pagingRecent] lists — the Live TV list count, and whether the rail offers
+     *  "Recently added" at all (a playlist with nothing new must not get an empty folder). */
+    @Query(
+        "SELECT COUNT(*) FROM (SELECT id FROM channels WHERE sourceId IN (:sourceIds) AND addedAt >= :since " +
+            "AND (categoryId IS NULL OR categoryId NOT IN (:excluded)) LIMIT :limit)",
+    )
+    fun observeRecentCount(sourceIds: List<Long>, since: Long, excluded: List<Long>, limit: Int): Flow<Int>
+
     // --- Manual order (Move) — LEFT JOIN content_order; a row with a saved position keeps it, the rest
     //     follow A–Z or the provider/playlist order around it. ---
     /** Moved rows keep their saved position; the rest follow [alpha] (A–Z) or the playlist order

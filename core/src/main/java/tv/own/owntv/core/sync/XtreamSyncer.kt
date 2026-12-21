@@ -85,7 +85,8 @@ internal class XtreamSyncer(
                         num: Int?,
                         archive: Boolean,
                         archiveDays: Int,
-                        directSource: String? ->
+                        directSource: String?,
+                        added: Long? ->
                         seenCategory(categoryId)
                         tv.own.owntv.core.customize.ChannelNameCleanup.apply(s, ChannelEntity(
                             sourceId = s.id, categoryId = catMap[categoryId], name = name,
@@ -96,6 +97,8 @@ internal class XtreamSyncer(
                             // Stored, never tuned — the last-resort retry only. See the field's KDoc for
                             // why preferring it over `liveUrl` would break working channels.
                             directSource = directSource?.takeIf { it != xtream.liveUrl(s, streamId) },
+                            // Poterx: seconds from the panel, ms here — the same rule movies follow.
+                            addedAt = added?.let { if (it < 10_000_000_000L) it * 1000L else it },
                         ))
                     }
                     XtreamStreams(

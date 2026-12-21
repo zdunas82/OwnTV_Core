@@ -115,6 +115,9 @@ data class ChannelEntity(
     /** The provider's own name when the playlist's "Clean channel names" changed [name] (v51), so
      *  guide matching keeps seeing what the provider wrote. Null when [name] is that name. */
     val providerName: String? = null,
+    /** Poterx (v54): when the provider added this channel, epoch ms — the Xtream `added` stamp. Null for
+     *  M3U and Stalker, which carry none, and for panels that leave it out. Backs "Recently added". */
+    val addedAt: Long? = null,
 )
 
 /** The name guide matching compares: the provider's own, not the cleaned display name. */
@@ -358,7 +361,10 @@ fun ChannelEntity.computeContentHash(): Int {
         else Objects.hash(withDrm, manifestType, directSource)
     }
     val withV49 = if (catchupCorrectionMin == 0) withV43 else Objects.hash(withV43, catchupCorrectionMin)
-    return if (providerName == null) withV49 else Objects.hash(withV49, providerName)
+    val withV51 = if (providerName == null) withV49 else Objects.hash(withV49, providerName)
+    // Poterx (v54): folded in only when known, like the fields above — so M3U rows keep their hash, and
+    // an Xtream playlist rewrites its channels once, on the first sync that brings the stamp in.
+    return if (addedAt == null) withV51 else Objects.hash(withV51, addedAt)
 }
 
 /** [httpHeaders], [MovieEntity.drmConfig] and [MovieEntity.manifestType] are folded in only when the

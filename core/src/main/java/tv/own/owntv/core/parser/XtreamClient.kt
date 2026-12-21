@@ -22,6 +22,8 @@ data class XtLiveStream(
     /** The panel's own `direct_source`, when it publishes a non-blank one. A last-resort retry URL
      *  only — see [tv.own.owntv.core.database.entity.ChannelEntity.directSource]. */
     val directSource: String? = null,
+    /** Poterx: the panel's `added` stamp, epoch SECONDS as the panel sends it (null when absent). */
+    val added: Long? = null,
 )
 data class XtVod(
     val streamId: String, val name: String, val icon: String?, val rating: Double?, val plot: String?,
@@ -144,9 +146,9 @@ class XtreamClient(private val http: HttpClient) {
         streamLive(
             s = s,
             categoryId = categoryId,
-            transform = { streamId, name, icon, epgChannelId, itemCategoryId, num, archive, archiveDays, directSource ->
+            transform = { streamId, name, icon, epgChannelId, itemCategoryId, num, archive, archiveDays, directSource, added ->
                 XtLiveStream(
-                    streamId, name, icon, epgChannelId, itemCategoryId, num, archive, archiveDays, directSource,
+                    streamId, name, icon, epgChannelId, itemCategoryId, num, archive, archiveDays, directSource, added,
                 )
             },
             onItem = onItem,
@@ -166,6 +168,7 @@ class XtreamClient(private val http: HttpClient) {
             archive: Boolean,
             archiveDays: Int,
             directSource: String?,
+            added: Long?,
         ) -> T?,
         onItem: suspend (T) -> Unit,
         onProgress: ((Long, Long?) -> Unit)? = null,
@@ -1042,6 +1045,7 @@ class XtreamClient(private val http: HttpClient) {
             archive: Boolean,
             archiveDays: Int,
             directSource: String?,
+            added: Long?,
         ) -> T?,
     ): T? {
         if (reader.peek() != JsonToken.BEGIN_OBJECT) {
@@ -1057,6 +1061,7 @@ class XtreamClient(private val http: HttpClient) {
         var archive = false
         var archiveDays = 0
         var directSource: String? = null
+        var added: Long? = null
 
         reader.beginObject()
         while (reader.hasNext()) {
@@ -1075,12 +1080,15 @@ class XtreamClient(private val http: HttpClient) {
                 // reachable inside their network. Kept strictly as a last-resort retry (see
                 // `ChannelEntity.directSource`), and blank — which is what most panels send — is null.
                 "direct_source" -> directSource = reader.nextScalarStringOrNull()?.takeIf { it.isNotBlank() }
+                // Poterx: when the panel added the channel — a number or a numeric string, depending on
+                // the panel. Anything else (blank, "0", false) is "unknown".
+                "added" -> added = reader.nextScalarStringOrNull()?.trim()?.toLongOrNull()?.takeIf { it > 0L }
                 else -> reader.skipValue()
             }
         }
         reader.endObject()
         return streamId?.let {
-            transform(it, name, icon, epgChannelId, categoryId, num, archive, archiveDays, directSource)
+            transform(it, name, icon, epgChannelId, categoryId, num, archive, archiveDays, directSource, added)
         }
     }
 

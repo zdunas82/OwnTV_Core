@@ -33,8 +33,12 @@ fun livePagingSource(
     customCategoryDao: CustomCategoryDao,
     contextKey: (Long) -> String?,
     hasManualOrder: (String) -> Boolean,
+    // Poterx: the hidden and locked provider folders. Only "Recently added" reads it: its list is capped,
+    // so they have to leave before the cap rather than after it, as every other list lets them.
+    excludedCats: Set<Long> = emptySet(),
 ): PagingSource<Int, ChannelEntity> {
     val ids = sourceIds.ifEmpty { listOf(-1L) }
+    val excluded = excludedCats.toList().ifEmpty { listOf(-1L) }
     val playlist = sort == SettingsRepository.SortMode.PLAYLIST
     return if (query.isBlank()) {
         when (key) {
@@ -49,6 +53,8 @@ fun livePagingSource(
             LiveKey.Favorites -> channelDao.pagingFavoritesManual(profileId, ContentOrderEntity.FAV_CONTEXT, ids)
             LiveKey.History -> channelDao.pagingHistory(profileId, ids)
             LiveKey.Catchup -> if (playlist) channelDao.pagingCatchupOriginal(ids) else channelDao.pagingCatchup(ids)
+            // Newest first in either sort: the order IS the point of the list.
+            LiveKey.Recent -> channelDao.pagingRecent(ids, recentChannelsSince(), excluded, RECENT_CHANNELS_LIMIT)
             is LiveKey.Custom -> customCategoryDao.pagingChannels(profileId, key.id, ids, alpha = !playlist)
             is LiveKey.Folder -> {
                 val ctxKey = contextKey(key.id) ?: ""
@@ -69,6 +75,7 @@ fun livePagingSource(
             LiveKey.Favorites -> channelDao.searchFavorites(query, profileId, ids)
             LiveKey.History -> channelDao.searchHistory(query, profileId, ids)
             LiveKey.Catchup -> channelDao.searchCatchup(query, ids)
+            LiveKey.Recent -> channelDao.searchRecent(query, ids, recentChannelsSince(), excluded, RECENT_CHANNELS_LIMIT)
             is LiveKey.Custom -> customCategoryDao.searchChannels(query, profileId, key.id, ids)
             is LiveKey.Folder -> channelDao.searchInCategory(query, key.id)
         }
@@ -98,6 +105,9 @@ fun liveCountFlow(
             else channelDao.countHistoryExcluding(profileId, ids, sealed)
         LiveKey.Catchup -> if (sealed.isEmpty()) channelDao.observeCatchupCount(ids)
             else channelDao.observeCatchupCountExcluding(ids, sealed)
+        LiveKey.Recent -> channelDao.observeRecentCount(
+            ids, recentChannelsSince(), (hiddenCats + sealedCats).toList().ifEmpty { listOf(-1L) }, RECENT_CHANNELS_LIMIT,
+        )
         is LiveKey.Custom -> if (sealed.isEmpty()) customCategoryDao.countMembers(profileId, MediaType.LIVE, key.id, ids)
             else customCategoryDao.countMembersExcluding(profileId, MediaType.LIVE, key.id, ids, sealed)
         is LiveKey.Folder -> channelDao.countByCategory(key.id)

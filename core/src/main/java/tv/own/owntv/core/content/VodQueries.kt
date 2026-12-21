@@ -47,7 +47,7 @@ fun moviePagingSource(
     val playlist = sort == SettingsRepository.SortMode.PLAYLIST
     return if (query.isBlank()) {
         when (key) {
-            LiveKey.All, LiveKey.Catchup -> when {
+            LiveKey.All, LiveKey.Catchup, LiveKey.Recent -> when {
                 rating -> movieDao.pagingAllRating(ids)
                 dateAdded -> movieDao.pagingAllDateAdded(ids)
                 playlist -> movieDao.pagingAllOriginal(ids)
@@ -69,7 +69,7 @@ fun moviePagingSource(
         }
     } else {
         when (key) {
-            LiveKey.All, LiveKey.Catchup ->
+            LiveKey.All, LiveKey.Catchup, LiveKey.Recent ->
                 if (dateAdded) movieDao.searchAllDateAdded(query, ids) else movieDao.searchAll(query, ids)
             LiveKey.Favorites -> movieDao.searchFavorites(query, profileId, ids)
             LiveKey.History -> movieDao.searchHistory(query, profileId, ids)
@@ -103,7 +103,7 @@ fun seriesPagingSource(
     val playlist = sort == SettingsRepository.SortMode.PLAYLIST
     return if (query.isBlank()) {
         when (key) {
-            LiveKey.All, LiveKey.Catchup -> when {
+            LiveKey.All, LiveKey.Catchup, LiveKey.Recent -> when {
                 rating -> seriesDao.pagingAllRating(ids)
                 dateAdded -> seriesDao.pagingAllDateAdded(ids)
                 playlist -> seriesDao.pagingAllOriginal(ids)
@@ -125,7 +125,7 @@ fun seriesPagingSource(
         }
     } else {
         when (key) {
-            LiveKey.All, LiveKey.Catchup ->
+            LiveKey.All, LiveKey.Catchup, LiveKey.Recent ->
                 if (dateAdded) seriesDao.searchAllDateAdded(query, ids) else seriesDao.searchAll(query, ids)
             LiveKey.Favorites -> seriesDao.searchFavorites(query, profileId, ids)
             LiveKey.History -> seriesDao.searchHistory(query, profileId, ids)
@@ -156,7 +156,7 @@ fun movieCountFlow(
     if (filter.active) return movieDao.countRaw(vodCountQuery(VodTable.MOVIES, key, profileId, ids, query, filter, hiddenCats, sealedCats))
     val sealed = sealedCats.toList()
     return when (key) {
-        LiveKey.All, LiveKey.Catchup ->
+        LiveKey.All, LiveKey.Catchup, LiveKey.Recent ->
             if (hiddenCats.isEmpty()) movieDao.countAll(ids)
             else movieDao.countAllExcluding(ids, hiddenCats.toList())
         LiveKey.Favorites -> if (sealed.isEmpty()) movieDao.countFavorites(profileId, ids)
@@ -185,7 +185,7 @@ fun seriesCountFlow(
     if (filter.active) return seriesDao.countRaw(vodCountQuery(VodTable.SERIES, key, profileId, ids, query, filter, hiddenCats, sealedCats))
     val sealed = sealedCats.toList()
     return when (key) {
-        LiveKey.All, LiveKey.Catchup ->
+        LiveKey.All, LiveKey.Catchup, LiveKey.Recent ->
             if (hiddenCats.isEmpty()) seriesDao.countAll(ids)
             else seriesDao.countAllExcluding(ids, hiddenCats.toList())
         LiveKey.Favorites -> if (sealed.isEmpty()) seriesDao.countFavorites(profileId, ids)
@@ -231,7 +231,7 @@ fun vodListQuery(
         SettingsRepository.SortMode.RATING -> "x.rating DESC, x.name ASC"
         SettingsRepository.SortMode.DATE_ADDED -> "x.addedAt DESC, x.sortOrder DESC, x.id DESC"
         SettingsRepository.SortMode.PLAYLIST -> when (key) {
-            LiveKey.All, LiveKey.Catchup -> "x.sourceId ASC, x.sortOrder ASC, x.name ASC"
+            LiveKey.All, LiveKey.Catchup, LiveKey.Recent -> "x.sourceId ASC, x.sortOrder ASC, x.name ASC"
             is LiveKey.Folder -> "x.sortOrder ASC, x.name ASC"
             LiveKey.Favorites -> "f.addedAt DESC"
             LiveKey.History -> "h.watchedAt DESC"
@@ -275,7 +275,7 @@ private fun vodFromWhere(
         return "$column IN (" + values.joinToString(",") { "?" } + ")"
     }
     when (key) {
-        LiveKey.All, LiveKey.Catchup -> {
+        LiveKey.All, LiveKey.Catchup, LiveKey.Recent -> {
             where += inList("x.sourceId", sourceIds)
             if (hiddenCats.isNotEmpty()) where += "(x.categoryId IS NULL OR NOT " + inList("x.categoryId", hiddenCats) + ")"
         }

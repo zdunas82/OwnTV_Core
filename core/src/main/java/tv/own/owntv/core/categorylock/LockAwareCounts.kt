@@ -4,6 +4,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import tv.own.owntv.core.database.dao.ChannelDao
+import tv.own.owntv.core.live.RECENT_CHANNELS_LIMIT
+import tv.own.owntv.core.live.recentChannelsSince
 import tv.own.owntv.core.database.dao.CustomCategoryCount
 import tv.own.owntv.core.database.dao.CustomCategoryDao
 import tv.own.owntv.core.model.MediaType
@@ -33,3 +35,12 @@ fun CustomCategoryDao.lockAwareCountsByContexts(
 /** The channels with an archive, without those in a [sealed] category: Catch-up shows only when one is left. */
 fun ChannelDao.lockAwareCatchupCount(sourceIds: List<Long>, sealed: Flow<Set<Long>>): Flow<Int> =
     lockAwareCount(sealed, { observeCatchupCount(sourceIds) }) { observeCatchupCountExcluding(sourceIds, it) }
+
+/** Poterx: the "Recently added" channels outside the [excluded] (hidden or locked) folders — the rail
+ *  offers the list only while one is left. The window is fixed when [excluded] changes, which is often
+ *  enough: a day's drift at the edge of a 30-day window changes nothing anyone would notice. */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun ChannelDao.lockAwareRecentCount(sourceIds: List<Long>, excluded: Flow<Set<Long>>): Flow<Int> =
+    excluded.flatMapLatest { ids ->
+        observeRecentCount(sourceIds, recentChannelsSince(), ids.toList().ifEmpty { listOf(-1L) }, RECENT_CHANNELS_LIMIT)
+    }
