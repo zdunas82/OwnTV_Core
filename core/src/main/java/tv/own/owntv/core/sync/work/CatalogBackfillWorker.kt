@@ -103,7 +103,9 @@ class CatalogBackfillWorker(
         // `ensureContentIndexes` runs ANALYZE, and on a lazy add it last ran when the source
         // held a few per cent of its final rows. Stale statistics make SQLite ignore the very
         // indexes this function creates and full-sort instead — its own comment says so.
-        runCatching { importFinalizer.ensureContentIndexes() }
+        // Poterx: asked for outright; the staleness test would pass over a playlist that is a small
+        // part of the tables.
+        runCatching { importFinalizer.ensureContentIndexes(freshCatalogue = true) }
             .onFailure { Log.w(TAG, "post-backfill index refresh failed sourceId=$sourceId", it) }
 
         // The last of the per-pass re-matches: the row now matches against the whole catalogue.

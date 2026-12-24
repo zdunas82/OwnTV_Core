@@ -8,6 +8,8 @@ import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -830,7 +832,10 @@ class EpgRepository(
                         channelFilter = keys,
                     )
                 }
-            }.onFailure { Log.w("EpgRepository", "cacheFill parse failed storeId=$storeId (other sources unaffected)", it) }
+            }.onFailure {
+                cacheParseFailures.incrementAndGet()
+                Log.w("EpgRepository", "cacheFill parse failed storeId=$storeId (other sources unaffected)", it)
+            }
         }
 
         var insertedTotal = 0
@@ -876,29 +881,54 @@ class EpgRepository(
         // Most channels without guide data are not a gap at all — their tvg-id simply isn't in any
         // feed the user subscribes to (observed in the field: 760 of 11,527). Parsing the whole
         // cached XMLTV for those takes ~14s and will never find anything, so don't repeat an attempt
-        // that already came up empty against the same missing set and the same cache files. Held in
-        // memory only: one wasted pass per process is a fair price for never persisting a decision
-        // that could go stale.
-        val fingerprint = "${missing.size}|${missing.hashCode()}|${cacheFingerprint()}"
-        if (futileGapFills[sourceId] == fingerprint) {
+        // that already came up empty against the same missing set and the same cache files.
+        //
+        // Poterx: remembered across starts as well. It was held in memory only, "one wasted pass per
+        // process" — but a TV box starts the process again at every launch, and a locked build
+        // refreshes its channel list (and so comes here) half a minute into each one: the whole
+        // cached guide was read again under the first channel of every session, to find nothing.
+        // What is kept cannot go stale without changing: it names the channels still missing and
+        // every cache file's name, size and time, so a new guide download, a changed channel list or
+        // a remapped guide id each get one fresh attempt. Only an attempt that read every cache file
+        // to its end is kept; one that failed or was cancelled part-way is tried again.
+        val fingerprint = "$GAP_FILL_MARK|${missing.size}|${missing.hashCode()}|${cacheFingerprint()}"
+        val known = futileGapFills[sourceId] ?: runCatching { gapFillPrefs.getString(sourceId.toString(), null) }.getOrNull()
+        if (known == fingerprint) {
+            futileGapFills[sourceId] = fingerprint
             Log.d("EpgRepository", "guide gap fill sourceId=$sourceId skipped — same gap and same cache as the last empty attempt")
             return@withContext 0
         }
         Log.i("EpgRepository", "guide gap fill sourceId=$sourceId channelsWithoutProgrammes=${missing.size}")
-        val filled = runCatching { storeProgrammesForIdsFromCache(missing) }
+        val failuresBefore = cacheParseFailures.get()
+        val attempt = runCatching { storeProgrammesForIdsFromCache(missing) }
             .onFailure { Log.w("EpgRepository", "guide gap fill failed sourceId=$sourceId", it) }
-            .getOrDefault(false)
+        val filled = attempt.getOrDefault(false)
         // A false return means no fresh cache, or the cache genuinely carries nothing for these ids
         // (they may simply not be in this feed) — either way there is nothing more to do offline.
         val remaining = if (filled) channelDao.epgChannelIdsWithoutProgrammes(sourceId).size else missing.size
         val repaired = (missing.size - remaining).coerceAtLeast(0)
         Log.i("EpgRepository", "guide gap fill done sourceId=$sourceId repaired=$repaired stillMissing=$remaining")
-        if (repaired == 0) futileGapFills[sourceId] = fingerprint else futileGapFills.remove(sourceId)
+        if (repaired == 0) {
+            // A parse cut short by cancellation comes back as "found nothing" too: that is no verdict.
+            currentCoroutineContext().ensureActive()
+            futileGapFills[sourceId] = fingerprint
+            val readInFull = attempt.isSuccess && cacheParseFailures.get() == failuresBefore
+            if (readInFull) runCatching { gapFillPrefs.edit().putString(sourceId.toString(), fingerprint).apply() }
+        } else {
+            futileGapFills.remove(sourceId)
+            runCatching { gapFillPrefs.edit().remove(sourceId.toString()).apply() }
+        }
         repaired
     }
 
     /** Per-source fingerprint of the last gap fill that found nothing — see [fillGuideGapsForSource]. */
     private val futileGapFills = java.util.concurrent.ConcurrentHashMap<Long, String>()
+
+    /** Cache files [storeProgrammesForIdsFromCache] could not read to the end, counted so a caller can tell. */
+    private val cacheParseFailures = java.util.concurrent.atomic.AtomicInteger()
+
+    /** The same fingerprints kept across starts, by playlist id. */
+    private val gapFillPrefs by lazy { context.getSharedPreferences("epg_gap_fill", android.content.Context.MODE_PRIVATE) }
 
     /** When each channel's archive schedule was last asked for — see [fillArchiveGuide]. Memory only. */
     private val archiveTries = java.util.concurrent.ConcurrentHashMap<Long, Long>()
@@ -1009,6 +1039,9 @@ class EpgRepository(
     }
 
     companion object {
+        /** Bumped when the gap fill itself changes, so what an older version found futile is tried again. */
+        private const val GAP_FILL_MARK = "1"
+
         /**
          * How a Stalker portal's own guide is addressed where a URL is expected. Not a real scheme and
          * never fetched: the EPG machinery — the sources list, the sync worker, the staleness check,

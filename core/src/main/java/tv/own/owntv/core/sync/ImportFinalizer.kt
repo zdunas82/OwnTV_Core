@@ -51,7 +51,9 @@ class ImportFinalizer(
             // stats so the existing indices get used again, dropping the open back to <300ms. Same
             // trick EPG uses after its bulk sync (EpgRepository.refreshUrl). Safe, idempotent,
             // <1s even on 100k rows.
-            ensureContentIndexes()
+            // Poterx: a re-sync refreshes them only where they are out of date; a playlist never synced
+            // before is analysed in full ([source] is the row as it was before this sync).
+            ensureContentIndexes(freshCatalogue = source.lastSyncAt == null)
         }
         return counts
     }
@@ -95,8 +97,13 @@ class ImportFinalizer(
      * single-column and composite read paths, then refreshes `sqlite_stat1` with ANALYZE so SQLite keeps
      * choosing them instead of reverting to a full-table sort. Mirrors `EpgRepository.ensureEpgIndexes`.
      * Called inline for normal re-syncs and from the deferred background worker for first-ever imports.
+     *
+     * Poterx: [freshCatalogue] says this pass follows a playlist's first catalogue (a new playlist, the
+     * rest of one added lazily, or one linked before it was ever synced). Those analyse every table, as
+     * every pass used to. A re-sync of a playlist already here analyses only the tables whose statistics
+     * are missing or out of date ([BulkInsertHelper.analyzeTablesIfStale] explains why the two differ).
      */
-    suspend fun ensureContentIndexes() = withContext(Dispatchers.IO) {
+    suspend fun ensureContentIndexes(freshCatalogue: Boolean = false) = withContext(Dispatchers.IO) {
         val startedAt = SystemClock.elapsedRealtime()
         Log.i(TAG, "ensureContentIndexes start")
         runCatching {
@@ -114,9 +121,15 @@ class ImportFinalizer(
 
             // Refresh planner stats so the indices above are chosen for the grids' "WHERE … ORDER BY …" —
             // without this, stale stats from a bulk REPLACE make SQLite ignore them and full-sort.
+            // Poterx: after a re-sync only the tables whose statistics are missing or out of date. The
+            // channel refresh at every start used to read the whole film and series catalogue here.
             val analyzeStartedAt = SystemClock.elapsedRealtime()
-            bulkInsertHelper.analyzeTables("movies", "series", "channels", "categories")
-            Log.d(TAG, "ensureContentIndexes analyze ms=${SystemClock.elapsedRealtime() - analyzeStartedAt}")
+            val analysed = if (freshCatalogue) {
+                CONTENT_TABLES.also { bulkInsertHelper.analyzeTables(*it.toTypedArray()) }
+            } else {
+                bulkInsertHelper.analyzeTablesIfStale(*CONTENT_TABLES.toTypedArray())
+            }
+            Log.d(TAG, "ensureContentIndexes analyze tables=$analysed ms=${SystemClock.elapsedRealtime() - analyzeStartedAt}")
         }.onSuccess {
             Log.i(TAG, "ensureContentIndexes end ms=${SystemClock.elapsedRealtime() - startedAt}")
         }.onFailure {
@@ -126,6 +139,9 @@ class ImportFinalizer(
 
     companion object {
         private const val TAG = "ImportFinalizer"
+
+        /** The tables [ensureContentIndexes] keeps planner statistics for. */
+        private val CONTENT_TABLES = listOf("movies", "series", "channels", "categories")
 
         /** TMDB cache TTL: entries untouched for this long are evicted after a sync.
          *  90 days ≫ the repository's own refresh window, so this only drops long-abandoned rows. */

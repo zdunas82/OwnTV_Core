@@ -17,7 +17,9 @@ class ContentIndexWorker(
         val reason = inputData.getString(KEY_REASON) ?: "unknown"
         val startedAt = SystemClock.elapsedRealtime()
         Log.i(TAG, "Starting content index build reason=$reason")
-        importFinalizer.ensureContentIndexes()
+        // Poterx: this worker only runs after a playlist's first import, so the statistics are taken
+        // afresh whatever they look like (see ImportFinalizer.ensureContentIndexes).
+        importFinalizer.ensureContentIndexes(freshCatalogue = true)
         Log.i(TAG, "Content index build finished reason=$reason ms=${SystemClock.elapsedRealtime() - startedAt}")
         return Result.success()
     }
